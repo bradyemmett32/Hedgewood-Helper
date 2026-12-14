@@ -382,13 +382,25 @@ function updateAttributeModifier(attribute) {
     const score = parseInt(scoreInput.value) || 10;
     const modifier = score - 10;
 
-    currentCharacter.attributes[attribute].score = score;
-    currentCharacter.attributes[attribute].modifier = modifier;
+    const attrData = currentCharacter.attributes[attribute];
 
-    // Update defense to match score by default
-    currentCharacter.attributes[attribute].defense = score;
-    if (defenseInput) {
-        defenseInput.value = score;
+    // The score field saves itself before this runs, so use the stored
+    // modifier to know what the score was before this change.
+    const previousScore = typeof attrData.modifier === 'number' ? attrData.modifier + 10 : attrData.score;
+    const defenseFollowsScore = attrData.defense === undefined ||
+                                attrData.defense === null ||
+                                Number(attrData.defense) === previousScore;
+
+    attrData.score = score;
+    attrData.modifier = modifier;
+
+    // Defense matches the score by default, but a Defense value the player
+    // typed in themselves is kept.
+    if (defenseFollowsScore) {
+        attrData.defense = score;
+        if (defenseInput) {
+            defenseInput.value = score;
+        }
     }
 
     modifierDisplay.textContent = modifier >= 0 ? `+${modifier}` : modifier;
