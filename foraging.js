@@ -40,19 +40,6 @@ function createNotificationContainer() {
     return container;
 }
 
-// Security: Rate limiting for save operations
-let lastSaveTime = 0;
-const SAVE_COOLDOWN = 1000; // 1 second between saves
-
-function canSave() {
-    const now = Date.now();
-    if (now - lastSaveTime < SAVE_COOLDOWN) {
-        return false;
-    }
-    lastSaveTime = now;
-    return true;
-}
-
 // Utility Functions
 function createElement(tag, className, content, useHTML = false) {
     const el = document.createElement(tag);
@@ -156,27 +143,36 @@ function loadInventory() {
     }
 }
 
-// Performance: Debounce localStorage writes
-let saveTimeout;
-function debouncedLocalStorageSave() {
+// Performance: Debounce localStorage writes.
+// Every change schedules a save, so quick taps are never dropped.
+let saveTimeout = null;
+
+function writeInventoryNow() {
     clearTimeout(saveTimeout);
-    saveTimeout = setTimeout(() => {
-        try {
-            localStorage.setItem('foragingInventory', JSON.stringify(state.inventory));
-        } catch (e) {
-            console.error('Failed to save to localStorage:', e);
-            showNotification('Failed to save inventory. Storage may be full.', 'error');
-        }
-    }, 300);
+    saveTimeout = null;
+    try {
+        localStorage.setItem('foragingInventory', JSON.stringify(state.inventory));
+    } catch (e) {
+        console.error('Failed to save to localStorage:', e);
+        showNotification('Failed to save inventory. Storage may be full.', 'error');
+    }
 }
 
-// Save inventory to localStorage with rate limiting
+function debouncedLocalStorageSave() {
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(writeInventoryNow, 300);
+}
+
+// Save inventory to localStorage
 function saveInventory() {
-    // Security: Rate limiting
-    if (!canSave()) {
-        return;
-    }
     debouncedLocalStorageSave();
+}
+
+// Write any pending change before the page is closed or hidden
+function flushPendingInventorySave() {
+    if (saveTimeout !== null) {
+        writeInventoryNow();
+    }
 }
 
 // Initialize the app
@@ -193,6 +189,12 @@ function init() {
 function setupEventListeners() {
     // Performance: Event delegation for all clicks
     document.addEventListener('click', handleClick);
+
+    // Don't lose the last tap if the page closes within the save delay
+    window.addEventListener('pagehide', flushPendingInventorySave);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushPendingInventorySave();
+    });
 }
 
 // Main Click Handler (Event Delegation)

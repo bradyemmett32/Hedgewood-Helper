@@ -1329,17 +1329,16 @@ function loadSpell(id) {
         updateClassInfo();
     }
 
+    invalidateDiceCache();
+
     if (spell.base && spell.base.type) {
+        // Rebuild Steps 1 to 4 the same way as clicking through them
         selectSpellType(spell.base.type);
-    }
+        selectSpellBase(spell.base.key);
 
-    // Performance: Use requestAnimationFrame instead of setTimeout
-    requestAnimationFrame(() => {
-        state.selected.base = spell.base;
-
-        if (spell.damageType) state.selected.damageType = spell.damageType;
-        if (spell.healType) state.selected.healType = spell.healType;
-        if (spell.effectType) state.selected.effectType = spell.effectType;
+        if (spell.damageType) selectDamageType(spell.damageType);
+        if (spell.healType) selectHealType(spell.healType);
+        if (spell.effectType) selectEffectType(spell.effectType.category, spell.effectType.key);
 
         if (spell.modules && Array.isArray(spell.modules)) {
             state.selected.modules = [...spell.modules];
@@ -1352,8 +1351,11 @@ function loadSpell(id) {
         updateModuleStates();
         updateAvailableModules();
         updateExtraBuffSection();
-        displaySpell(spell);
-    });
+    }
+
+    displaySpell(spell);
+    // Save and Export now act on the spell that was opened
+    state.currentSpell = spell;
 }
 
 function deleteSpell(id) {
