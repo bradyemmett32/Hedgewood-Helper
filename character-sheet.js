@@ -130,6 +130,10 @@ function mergeCharacterData(loaded, defaults) {
             result[key] = Array.isArray(loadedValue) ? loadedValue : defaultValue;
         } else if (isPlainObject(defaultValue)) {
             result[key] = mergeCharacterData(loadedValue, defaultValue);
+        } else if (typeof defaultValue === 'number' && typeof loadedValue === 'string'
+                   && loadedValue.trim() !== '' && Number.isFinite(Number(loadedValue))) {
+            // Dropdowns such as Size save their value as text ("2"), so accept numeric text
+            result[key] = Number(loadedValue);
         } else {
             result[key] = (loadedValue !== undefined && loadedValue !== null && typeof loadedValue === typeof defaultValue)
                 ? loadedValue
